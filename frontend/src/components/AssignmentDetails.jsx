@@ -28,9 +28,21 @@ export default function AssignmentDetails() {
                 axios.get(`http://localhost:4000/api/assignments/${id}/confirmations`, { headers })
             ]);
 
-            setAssignment(assignmentRes.data);
+            // Ensure proper data structure for assignment
+            const assignmentData = {
+                ...assignmentRes.data,
+                targetGroups: assignmentRes.data.targetGroups || [], // Ensure targetGroups is an array
+                dueDate: assignmentRes.data.dueDate ? new Date(assignmentRes.data.dueDate).toISOString().slice(0, 16) : ''
+            };
+
+            setAssignment(assignmentData);
             setGroups(groupsRes.data);
-            setSubmissions(submissionsRes.data);
+            setSubmissions(submissionsRes.data.map(s => ({
+                ...s,
+                status: s.status || 'pending',
+                step: s.step || (s.status === 'confirmed' ? 2 : 1),
+                updatedAt: s.updatedAt || s.createdAt
+            })));
         } catch (err) {
             setMessage('Error loading assignment details');
             console.error(err);
@@ -43,15 +55,28 @@ export default function AssignmentDetails() {
         e.preventDefault();
         try {
             const token = localStorage.getItem('token');
+
+            // Prepare assignment data for update
+            const updatedAssignment = {
+                ...assignment,
+                dueDate: assignment.dueDate ? new Date(assignment.dueDate).toISOString() : null,
+                targetGroups: Array.isArray(assignment.targetGroups) ? assignment.targetGroups : []
+            };
+
             await axios.put(
                 `http://localhost:4000/api/assignments/${id}`,
-                assignment,
+                updatedAssignment,
                 { headers: { Authorization: `Bearer ${token}` } }
             );
             setMessage('Assignment updated successfully!');
             setIsEditing(false);
+
+            // Refresh data after update
+            fetchData();
         } catch (err) {
-            setMessage(err.response?.data?.message || 'Error updating assignment');
+            const errorMessage = err.response?.data?.message || 'Error updating assignment';
+            setMessage(errorMessage);
+            console.error('Error updating assignment:', err);
         }
     };
 
@@ -264,10 +289,10 @@ export default function AssignmentDetails() {
                                             </td>
                                             <td className="px-6 py-4 whitespace-nowrap">
                                                 <span className={`px-2 py-1 text-xs font-medium rounded-full ${submission?.status === 'confirmed'
-                                                        ? 'bg-green-100 text-green-800'
-                                                        : submission?.step === 1
-                                                            ? 'bg-yellow-100 text-yellow-800'
-                                                            : 'bg-gray-100 text-gray-800'
+                                                    ? 'bg-green-100 text-green-800'
+                                                    : submission?.step === 1
+                                                        ? 'bg-yellow-100 text-yellow-800'
+                                                        : 'bg-gray-100 text-gray-800'
                                                     }`}>
                                                     {submission?.status === 'confirmed'
                                                         ? 'Completed'
@@ -285,17 +310,17 @@ export default function AssignmentDetails() {
                                                 <div className="w-full bg-gray-200 rounded-full h-2 max-w-xs">
                                                     <div
                                                         className={`h-2 rounded-full ${submission?.status === 'confirmed'
-                                                                ? 'bg-green-500'
-                                                                : submission?.step === 1
-                                                                    ? 'bg-yellow-500'
-                                                                    : 'bg-gray-300'
+                                                            ? 'bg-green-500'
+                                                            : submission?.step === 1
+                                                                ? 'bg-yellow-500'
+                                                                : 'bg-gray-300'
                                                             }`}
                                                         style={{
                                                             width: `${submission?.status === 'confirmed'
-                                                                    ? '100'
-                                                                    : submission?.step === 1
-                                                                        ? '50'
-                                                                        : '0'
+                                                                ? '100'
+                                                                : submission?.step === 1
+                                                                    ? '50'
+                                                                    : '0'
                                                                 }%`
                                                         }}
                                                     ></div>

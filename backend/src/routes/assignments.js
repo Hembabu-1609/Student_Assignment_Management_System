@@ -41,6 +41,16 @@ router.get('/', authMiddleware, async (req, res) => {
     res.json(assignments);
 });
 
+// get single assignment
+router.get('/:id', authMiddleware, async (req, res) => {
+    const id = req.params.id;
+    const assignment = await Assignment.findByPk(id);
+    if (!assignment) {
+        return res.status(404).json({ message: 'Assignment not found' });
+    }
+    res.json(assignment);
+});
+
 // get assignment with confirmations by group (admin)
 router.get('/:id/confirmations', authMiddleware, requireRole('admin'), async (req, res) => {
     const id = req.params.id;

@@ -22,14 +22,22 @@ ChartJS.register(
 );
 
 export default function Analytics({ submissions, groups, assignments }) {
+    // Ensure submissions array exists and has items
+    const validSubmissions = submissions || [];
+
     // Calculate submission trends
-    const submissionTrends = submissions.reduce((acc, submission) => {
+    const submissionTrends = validSubmissions.reduce((acc, submission) => {
         const status = submission.status === 'pending' ? 'Pending' :
-            submission.step === 1 ? 'In Review' :
+            (submission.step === 1 || !submission.step) ? 'In Review' :
                 submission.status === 'confirmed' ? 'Completed' : 'Rejected';
         acc[status] = (acc[status] || 0) + 1;
         return acc;
-    }, {});
+    }, {
+        'Pending': 0,
+        'In Review': 0,
+        'Completed': 0,
+        'Rejected': 0
+    });
 
     // Prepare data for submission status chart
     const submissionData = {
@@ -55,13 +63,14 @@ export default function Analytics({ submissions, groups, assignments }) {
 
     // Prepare data for group progress
     const groupProgressData = {
-        labels: groups.map(g => g.name),
+        labels: (groups || []).map(g => g.name || 'Unnamed Group'),
         datasets: [{
             label: 'Completion Rate (%)',
-            data: groups.map(g => {
-                const groupSubmissions = submissions.filter(s => s.groupId === g.id);
+            data: (groups || []).map(g => {
+                const groupSubmissions = validSubmissions.filter(s => s.groupId === g.id);
                 const completed = groupSubmissions.filter(s => s.status === 'confirmed').length;
-                return (completed / assignments.length) * 100;
+                const total = (assignments || []).length || 1; // prevent division by zero
+                return (completed / total) * 100;
             }),
             backgroundColor: 'rgba(54, 162, 235, 0.5)',
             borderColor: 'rgba(54, 162, 235, 1)',
@@ -161,8 +170,8 @@ export default function Analytics({ submissions, groups, assignments }) {
                                         </div>
                                         <div className="flex items-center mt-1 space-x-2">
                                             <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${s.status === 'confirmed' ? 'bg-green-100 text-green-800' :
-                                                    s.status === 'pending' ? 'bg-yellow-100 text-yellow-800' :
-                                                        'bg-blue-100 text-blue-800'
+                                                s.status === 'pending' ? 'bg-yellow-100 text-yellow-800' :
+                                                    'bg-blue-100 text-blue-800'
                                                 }`}>
                                                 {s.status === 'confirmed' ? 'Completed' :
                                                     s.status === 'pending' ? 'Pending' : 'In Review'}
@@ -254,8 +263,8 @@ export default function Analytics({ submissions, groups, assignments }) {
                                     <li key={a.id} className="flex justify-between">
                                         <span className="text-gray-600 truncate">{a.title}</span>
                                         <span className={`font-medium ${Number(completionRate) >= 75 ? 'text-green-600' :
-                                                Number(completionRate) >= 50 ? 'text-yellow-600' :
-                                                    'text-red-600'
+                                            Number(completionRate) >= 50 ? 'text-yellow-600' :
+                                                'text-red-600'
                                             }`}>
                                             {completionRate}%
                                         </span>

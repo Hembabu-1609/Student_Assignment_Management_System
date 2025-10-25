@@ -34,14 +34,29 @@ export default function AdminDashboard() {
             const token = localStorage.getItem('token');
             const headers = { Authorization: `Bearer ${token}` };
 
+            // Fetch assignments and groups
             const [assignmentsRes, groupsRes] = await Promise.all([
                 axios.get('http://localhost:4000/api/assignments', { headers }),
                 axios.get('http://localhost:4000/api/groups', { headers })
             ]);
 
+            // Fetch submissions for each assignment
             const submissionsPromises = assignmentsRes.data.map(a =>
                 axios.get(`http://localhost:4000/api/assignments/${a.id}/confirmations`, { headers })
-                    .then(res => res.data)
+                    .then(res => {
+                        // Add submittedAt field if it doesn't exist
+                        return res.data.map(submission => ({
+                            ...submission,
+                            submittedAt: submission.submittedAt || submission.createdAt,
+                            // Add step field if not present
+                            step: submission.step || (submission.status === 'confirmed' ? 2 : 1),
+                            // Ensure all required fields are present
+                            groupId: submission.groupId,
+                            assignmentId: submission.assignmentId,
+                            status: submission.status || 'pending',
+                            updatedAt: submission.updatedAt || submission.createdAt
+                        }));
+                    })
                     .catch(() => [])
             );
 
